@@ -1,0 +1,3 @@
+source: https://github.com/trailofbits/skills.git
+commit: 5c99c03fb8a9ea568432ecbcba5d86e9f4ac2bf0
+plugin: burpsuite-project-parser

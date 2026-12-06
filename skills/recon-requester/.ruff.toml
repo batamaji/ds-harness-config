@@ -1,0 +1,20 @@
+# Baseline from the python-standards skill, applied to this local skill.
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "N", "UP", "B", "A", "C4", "C90", "PT", "SIM", "TID", "PL", "RUF", "D"]
+
+[lint.mccabe]
+max-complexity = 8
+
+[lint.pylint]
+max-args = 5
+max-positional-args = 5
+max-statements = 50
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+# Tests assert literal status codes and need no docstrings.
+"tests/*" = ["D", "PLR2004"]

@@ -1,0 +1,16 @@
+[package]
+name = "toklog"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Summarizes DSH session logs (zstd JSONL) into compact tool-usage reports"
+
+[[bin]]
+name = "toklog"
+path = "src/main.rs"
+
+[dependencies]
+llmkit-common = { path = "../common" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+zstd = { workspace = true }

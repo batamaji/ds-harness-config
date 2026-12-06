@@ -1,0 +1,13 @@
+[package]
+name = "tokread"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Budgeted file reader: reads only what the context window can hold, in line units"
+
+[[bin]]
+name = "tokread"
+path = "src/main.rs"
+
+[dependencies]
+llmkit-common = { path = "../common" }

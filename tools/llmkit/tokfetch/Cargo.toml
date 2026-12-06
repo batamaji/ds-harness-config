@@ -1,0 +1,15 @@
+[package]
+name = "tokfetch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fetch a URL and print budgeted text: markdown for HTML, tail-preserved output"
+
+[[bin]]
+name = "tokfetch"
+path = "src/main.rs"
+
+[dependencies]
+llmkit-common = { path = "../common" }
+ureq = "3.5"
+html2text = "0.17"

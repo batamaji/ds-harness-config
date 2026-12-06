@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Copy to <engagement>/.dsh/accept.sh and make executable.
+# The Stop gate runs this before the session may finish. Exit 0 = allowed.
+# Keep it deterministic: files, greps, test commands. Never ask a model.
+set -euo pipefail
+
+# 1. Every finding has the fields a reviewer needs.
+for f in findings/F-*.md; do
+  [ -e "$f" ] || continue
+  grep -q '^## Evidence' "$f" || {
+    echo "$f: missing Evidence section"
+    exit 1
+  }
+  grep -q '^## Impact' "$f" || {
+    echo "$f: missing Impact section"
+    exit 1
+  }
+done
+
+# 2. No finding claims a trigger without a reproduction command.
+if grep -rl 'reproduction' findings/ 2>/dev/null | xargs -r grep -L '```'; then
+  echo "a finding describes reproduction but shows no command block"
+  exit 1
+fi
+
+# 3. The receipt exists and admits what is unverified.
+if ! compgen -G 'receipts/receipt-*.md' >/dev/null; then
+  echo "no change receipt — run tools/receipt.sh"
+  exit 1
+fi
+
+echo "acceptance: ok"

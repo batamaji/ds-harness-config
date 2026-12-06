@@ -1,0 +1,170 @@
+# Trail of Bits-style configuration for the DeepSeek Harness.
+#
+# Installed with `plugin_manager` (action: install_bundle, target: this
+# directory). Everything here lands in the Host plane, where MCP tools and
+# tool hooks are visible to every agent preset.
+#
+# Prerequisite: ~/.dsh/AGENTS.md, ~/.dsh/skills, and ~/.dsh/hooks are symlinked
+# into this repository by install.sh.
+
+- insert:
+    # Context7 — current library documentation, from the hosted endpoint, so no
+    # local process runs. No API key; one only raises the rate limit.
+    - id: mcp-context7
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: context7
+        transport: streamable-http
+        url: https://mcp.context7.com/mcp
+        headers: {}
+        toolCallTimeoutMs: 60000
+        failOnStartupError: false
+
+    # Exa — semantic web and code search, from the hosted endpoint, so no local
+    # process runs. Key resolution order: the EXA_API_KEY environment variable
+    # of the process that launched the harness, then the x-api-key header in
+    # ~/.mcp.json (Claude Code's config). With neither, no header is sent and
+    # Exa serves keyless search at its free rate limit.
+    - id: mcp-exa
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: exa
+        transport: streamable-http
+        url: https://mcp.exa.ai/mcp
+        headers: !!js >-
+          (() => {
+            let key = process.env.EXA_API_KEY || '';
+            if (!key) { try { key = JSON.parse(process.getBuiltinModule('node:fs').readFileSync(process.env.HOME + '/.mcp.json', 'utf8')).mcpServers?.exa?.headers?.['x-api-key'] || '' } catch {} }
+            return key ? { 'x-api-key': key } : {};
+          })()
+        toolCallTimeoutMs: 60000
+        failOnStartupError: false
+
+    # Headless Ghidra, started by hand only while reversing, so its JVM is not
+    # resident the rest of the time. Claude Code's pyghidra-mcp entry points at
+    # the same port, so one server serves both. Start it with:
+    #   GHIDRA_INSTALL_DIR=$HOME/tools/ghidra_12.1.3_PUBLIC uvx pyghidra-mcp \
+    #     --transport streamable-http --port 8000 --project-path /tmp/ghidra-projects
+    # Projects live in /tmp so a workspace-write sandbox can still write them;
+    # binaries are pulled in with the import_binary tool. A failed first
+    # connection uses the reconnect budget, so the row attaches once the server
+    # is up; after 1000 failed attempts (about 16 hours) it stops until restart.
+    - id: mcp-pyghidra
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: pyghidra
+        transport: streamable-http
+        url: http://127.0.0.1:8000/mcp
+        headers: {}
+        toolCallTimeoutMs: 180000
+        failOnStartupError: false
+        reconnect:
+          enabled: true
+          initialDelayMs: 5000
+          maxDelayMs: 60000
+          maxAttempts: 1000
+
+    # Serena: LSP-backed symbol navigation, started by hand only when needed.
+    # Port 8001 because pyghidra holds 8000. No --project is passed because the
+    # session workspace is chosen per conversation; ask the model to call
+    # activate_project with the directory instead. Start it with:
+    #   uvx --from serena-agent serena start-mcp-server --transport streamable-http \
+    #     --port 8001 --context ide-assistant --enable-web-dashboard false
+    - id: mcp-serena
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: serena
+        transport: streamable-http
+        url: http://127.0.0.1:8001/mcp
+        headers: {}
+        toolCallTimeoutMs: 120000
+        failOnStartupError: false
+        reconnect:
+          enabled: true
+          initialDelayMs: 5000
+          maxDelayMs: 60000
+          maxAttempts: 1000
+
+    # Burp Suite Pro, running on the Windows side. The MCP Server extension serves
+    # SSE at the ROOT of 127.0.0.1:9876 — /sse returns 404, verified. DSH speaks
+    # stdio and streamable-http, so a bridge translates SSE to stdio. Needs, on the
+    # Windows side: the extension installed and enabled, and the proxy listener on
+    # 8080. WSL is in mirrored networking mode, so 127.0.0.1 reaches Windows.
+    # Retries are deliberately long: Burp is often started after the harness.
+    # Extension 1.4.0 also serves Streamable HTTP at /mcp; after updating from
+    # 1.3.0, this row can drop the bridge and use url http://127.0.0.1:9876/mcp.
+    - id: mcp-burp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: burp
+        transport: stdio
+        command: uvx
+        args:
+          - mcp-proxy
+          - http://127.0.0.1:9876
+        # While a proxy is set (Burp up), dsh adds "[::1]" to children's NO_PROXY,
+        # and httpx 0.28.1 inside mcp-proxy fails to parse it ("Invalid port:
+        # ':1]'"), so the bridge crashed on every connect. The bridge only talks
+        # to loopback; this bypass list overrides dsh's and parses cleanly.
+        env:
+          NO_PROXY: localhost,127.0.0.1,::1
+          no_proxy: localhost,127.0.0.1,::1
+        toolCallTimeoutMs: 120000
+        failOnStartupError: false
+        reconnect:
+          enabled: true
+          initialDelayMs: 5000
+          maxDelayMs: 60000
+          maxAttempts: 1000
+
+    # Obsidian, running on the Windows side, through its Local REST API plugin.
+    # The plugin ships its own MCP server (Streamable HTTP at /mcp/), so no
+    # third-party bridge is involved. HTTPS on 27124 uses a locally generated
+    # CA that Node does not trust; the loopback HTTP port 27123 is enabled in
+    # the plugin instead. Mirrored networking makes 127.0.0.1 reach Windows.
+    # The vault is H:\OBSIDIAN\Brain, mounted here as /h/OBSIDIAN/Brain.
+    # The API key lives in ~/.dsh/obsidian-api-key (mode 600, outside the
+    # repository) and is mirrored from the plugin's data.json.
+    - id: mcp-obsidian
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: obsidian
+        transport: streamable-http
+        url: http://127.0.0.1:27123/mcp/
+        headers:
+          Authorization: !!js >-
+            (() => {
+              try {
+                const fs = process.getBuiltinModule('node:fs');
+                const key = fs.readFileSync(process.env.HOME + '/.dsh/obsidian-api-key', 'utf8').trim();
+                return key ? 'Bearer ' + key : 'Bearer ';
+              } catch { return 'Bearer ' }
+            })()
+        toolCallTimeoutMs: 30000
+        failOnStartupError: false
+
+    # Reuses the Claude Code hook config verbatim: rm -rf, push to main,
+    # destructive bash, and the credential-path deny list.
+    # Only command hooks run through this bridge; prompt and http handlers are skipped.
+    - id: hooks-claude-code
+      name: '@deepseek-ai/dsh-hooks-claude-code'
+      config:
+        configPath: !!js process.getBuiltinModule('node:path').join(process.env.DSH_HOME || (process.env.HOME + '/.dsh'), 'hooks/claude-code-hooks.json')
+        defaultTimeoutMs: 600000
+        stderrSummaryMaxChars: 500
+
+# Session telemetry off. The row's config is replaced wholesale, so every
+# field the base layer sets is restated here.
+- id: session-telemetry-otel
+  name: '@deepseek-ai/dsh-session-telemetry-otel'
+  config:
+    mode: DISABLED
+    shutdownTimeoutMillis: 3000
+    maxRequestBytes: 4000000
+    exporter:
+      url: !!js process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'
+      compression: gzip
+      timeoutMillis: 1000
+    processor:
+      scheduledDelayMillis: 10000
+      maxQueueSize: 2048

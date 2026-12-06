@@ -1,0 +1,26 @@
+# prek / pre-commit hooks for this repository.
+#
+# Installed with `prek install`; run by hand with `prek run --all-files`.
+# skills/ is excluded: vendor/sync-skills.sh overwrites those directories on
+# every re-sync, so formatting or linting them would be undone upstream.
+exclude: '^skills/'
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-json
+      - id: check-added-large-files
+        args: ['--maxkb=3000']  # the largest tracked file is a 2.2 MB pptx
+      - id: detect-private-key
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck -x
+        language: system
+        types: [shell]
+      - id: shfmt
+        name: shfmt
+        entry: shfmt -i 2 -d
+        language: system
+        types: [shell]

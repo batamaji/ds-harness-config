@@ -1,0 +1,243 @@
+{
+  "project": "ds-harness-config",
+  "last_updated": "2026-11-22",
+  "rules": {
+    "single_active_feature": true,
+    "passing_requires_evidence": true,
+    "do_not_skip_verification": true
+  },
+  "status_legend": {
+    "not_started": "planned, no work in this repository yet",
+    "in_progress": "the one feature currently being worked",
+    "blocked": "started, cannot finish without something outside this repository",
+    "passing": "verification ran and its output is recorded in evidence"
+  },
+  "features": [
+    {
+      "id": "H01",
+      "priority": 1,
+      "area": "state",
+      "title": "Repository under version control",
+      "user_visible_behavior": "A reviewer can diff, revert, and cite a commit for any change; the change receipt carries real evidence instead of the no-git fallback.",
+      "status": "passing",
+      "verification": [
+        "git rev-parse --is-inside-work-tree",
+        "git log --oneline -1"
+      ],
+      "evidence": [
+        "git rev-parse --is-inside-work-tree -> true",
+        "git log -1 --format=%h%x20%s -> 4dfc34c Add harness state artifacts, startup path, and acceptance gate"
+      ],
+      "notes": "Initialized locally with no remote, per DECISIONS.md D1."
+    },
+    {
+      "id": "H02",
+      "priority": 2,
+      "area": "environment",
+      "title": "One startup path",
+      "user_visible_behavior": "A session can establish that the environment is ready before touching files, and sees the current state while doing it.",
+      "status": "passing",
+      "verification": [
+        "./init.sh"
+      ],
+      "evidence": [
+        "./init.sh -> exit 0: artifacts ok, tools ok, baseline verification 30 passed 0 failed 2 warnings"
+      ],
+      "notes": "Runs verify.sh as its baseline step; launches nothing unless RUN_START_COMMAND=1."
+    },
+    {
+      "id": "H03",
+      "priority": 3,
+      "area": "state",
+      "title": "Progress log across sessions",
+      "user_visible_behavior": "The next session reads compiled state instead of replaying the transcript, and can tell what actually ran and what it printed.",
+      "status": "passing",
+      "verification": [
+        "grep -q '^### Session ' PROGRESS.md",
+        "grep -q '^- Evidence captured: .\\+' PROGRESS.md"
+      ],
+      "evidence": [
+        "grep -c ^###_Session PROGRESS.md -> 1",
+        "grep -c ^-Evidence_captured PROGRESS.md -> 1"
+      ],
+      "notes": "PROGRESS.md, not the course's claude-progress.md. See DECISIONS.md D2."
+    },
+    {
+      "id": "H04",
+      "priority": 4,
+      "area": "state",
+      "title": "Decision log",
+      "user_visible_behavior": "Choices that a session would otherwise re-litigate are recorded with the rejected alternative and the condition that reopens them.",
+      "status": "passing",
+      "verification": [
+        "grep -q '^## D1 ' DECISIONS.md"
+      ],
+      "evidence": [
+        "grep -c ^##_D DECISIONS.md -> 6"
+      ],
+      "notes": "Six decisions recorded at creation: version control, filenames, feature-list location, verifier shape, observability, map discipline."
+    },
+    {
+      "id": "H05",
+      "priority": 5,
+      "area": "state",
+      "title": "Feature list as a harness primitive",
+      "user_visible_behavior": "What is done, in flight, or blocked is machine-readable, and a passing feature without recorded evidence is rejected.",
+      "status": "passing",
+      "verification": [
+        "jq -e '.rules.single_active_feature' feature_list.json",
+        "jq -e '[.features[] | select(.status == \"in_progress\")] | length <= 1' feature_list.json"
+      ],
+      "evidence": [
+        "jq [.features[]|select(.status==\"in_progress\")]|length -> 1",
+        "jq [.features[].status]|unique -> blocked,in_progress,not_started,passing"
+      ],
+      "notes": "State transitions are still made by the agent; only the invariants are machine-checked."
+    },
+    {
+      "id": "H06",
+      "priority": 6,
+      "area": "feedback",
+      "title": "Acceptance gate wired to the Stop hook",
+      "user_visible_behavior": "A session cannot finish while the harness artifacts, feature list, progress record, or verifier disagree with each other.",
+      "status": "passing",
+      "verification": [
+        "./.dsh/accept.sh"
+      ],
+      "evidence": [
+        "./.dsh/accept.sh -> exit 0: harness artifacts, feature list, progress record, and verify.sh all pass"
+      ],
+      "notes": "Three-attempt cap comes from hooks/verify-before-stop.sh."
+    },
+    {
+      "id": "H07",
+      "priority": 7,
+      "area": "state",
+      "title": "Clean-state handoff",
+      "user_visible_behavior": "A session ends with a checklist result and a rewritten handoff, so the next session does not spend its first half hour reconstructing.",
+      "status": "passing",
+      "verification": [
+        "test -s clean-state-checklist.md",
+        "test -s session-handoff.md"
+      ],
+      "evidence": [
+        "wc -c clean-state-checklist.md -> 962",
+        "wc -c session-handoff.md -> 675"
+      ],
+      "notes": "session-handoff.md is rewritten each session, never appended."
+    },
+    {
+      "id": "H08",
+      "priority": 8,
+      "area": "instructions",
+      "title": "Map answers the five fresh-session questions",
+      "user_visible_behavior": "AGENTS.md names where to read for what the system is, how it is organized, how to run it, how to verify it, and where the work stands.",
+      "status": "passing",
+      "verification": [
+        "./verify.sh",
+        "grep -c 'How to run it' global/AGENTS.md"
+      ],
+      "evidence": [
+        "./verify.sh -> 30 passed, 0 failed, 2 warnings",
+        "grep -c How-to-run-it global/AGENTS.md -> 1",
+        "global/AGENTS.md -> 152 lines"
+      ],
+      "notes": "Added run, composition, progress, feature-list, and assessment rows; added Startup and End of session sections."
+    },
+    {
+      "id": "H09",
+      "priority": 9,
+      "area": "feedback",
+      "title": "Fresh-session acceptance test passes",
+      "user_visible_behavior": "An agent given only this directory can answer the course's five questions from files it cites, with no access to the conversation that built it.",
+      "status": "passing",
+      "verification": [
+        "subagent answers five questions citing repository files",
+        "test -s docs/HARNESS-ASSESSMENT.md"
+      ],
+      "evidence": [
+        "fresh-context subagent given only this directory: all five questions ANSWERED, each with path:line citations",
+        "the same run named four defects (blank session-handoff.md, unsupported evidence line in PROGRESS.md, ARCHITECTURE.md count spanning two catalogs, README.md never naming dsh web); all four fixed and re-greppped in this session"
+      ],
+      "notes": "This is the course's own acceptance check for lecture 03."
+    },
+    {
+      "id": "H10",
+      "priority": 10,
+      "area": "observability",
+      "title": "Live command log",
+      "user_visible_behavior": "Tool calls are recorded as they happen, instead of being recovered from compressed session logs after the fact.",
+      "status": "blocked",
+      "verification": [
+        "test -s .dsh/tool-calls.log"
+      ],
+      "evidence": [],
+      "notes": "Blocked on a native plugin: PostToolUse is agent-scoped, so a host-mounted bridge listener never receives it (docs/tech-debt.md)."
+    },
+    {
+      "id": "H11",
+      "priority": 11,
+      "area": "verification",
+      "title": "Evaluator rubric for agent work",
+      "user_visible_behavior": "A review of a session's work scores correctness, verification, scope discipline, reliability, maintainability, and handoff readiness, and returns accept, revise, or block.",
+      "status": "not_started",
+      "verification": [
+        "test -s evaluator-rubric.md"
+      ],
+      "evidence": [],
+      "notes": "The course's template; review-pr covers review, but no rubric artifact exists."
+    },
+    {
+      "id": "H12",
+      "priority": 12,
+      "area": "verification",
+      "title": "Graded quality document",
+      "user_visible_behavior": "Each harness layer carries a grade and a last-updated date, so decay is visible before it causes a failure.",
+      "status": "not_started",
+      "verification": [
+        "test -s quality-document.md"
+      ],
+      "evidence": [],
+      "notes": "The course's template; docs/QUALITY.md holds rules, not grades."
+    },
+    {
+      "id": "H13",
+      "priority": 13,
+      "area": "documentation",
+      "title": "Parity audit against upstream claude-code-config",
+      "user_visible_behavior": "A reader can see, per upstream file, whether this repository carries an equivalent, an adaptation, or nothing, with the command output that proves it.",
+      "status": "passing",
+      "verification": [
+        "test -s docs/PARITY.md",
+        "grep -cE '\\| (equivalent|adapted|missing) \\|' docs/PARITY.md"
+      ],
+      "evidence": [
+        "grep -cE '\\| (equivalent|adapted|missing) \\|' docs/PARITY.md -> 18",
+        "presence loop over the 17 upstream paths printed nothing",
+        "./verify.sh -> 31 passed, 0 failed, 2 warnings"
+      ],
+      "notes": "Compared against trailofbits/claude-code-config@2109be9; two upstream files have no counterpart (hooks/log-gam.sh, scripts/statusline.sh)."
+    },
+    {
+      "id": "H14",
+      "priority": 14,
+      "area": "tooling",
+      "title": "Token-budgeted CLI tools (llmkit)",
+      "user_visible_behavior": "tokread, toklog, and tokfetch read, summarize, and fetch with a hard output budget; every report names what was omitted and the exact command to continue, so large inputs cost tokens only for the slice the model asked for.",
+      "status": "passing",
+      "verification": [
+        "cd tools/llmkit && cargo test",
+        "cd tools/llmkit && cargo clippy --all-targets --all-features -- -D warnings",
+        "toklog session on a 5.6 MB (19.3 MB decompressed) session log"
+      ],
+      "evidence": [
+        "cargo test -> 26 passed, 0 failed (5 common + 11 tokread + 10 toklog)",
+        "cargo clippy --all-targets --all-features -- -D warnings -> clean",
+        "tokread on a 44,772-byte file -> 12,256 bytes of bounded output, exit 4, footer names the omitted lines",
+        "toklog session on session-1340ad9b (5.6 MB compressed, 19.3 MB decompressed) -> 3,075 byte report",
+        "tokfetch on rust-lang.org HTML -> 6,249 chars converted from 17,750 byte body, exit 4 with continue offset; 404 -> exit 3 with 577-byte error body previewed on stderr"
+      ],
+      "notes": "Binaries installed to ~/.local/bin; source in tools/llmkit/ (Rust workspace: common, tokread, toklog, tokfetch). ~6,000:1 reduction on the largest measured session log."
+    }
+  ]
+}

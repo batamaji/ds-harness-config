@@ -1,0 +1,4 @@
+source: https://github.com/bytedance/deer-flow.git
+commit: 8bb14fa1a7bf7e6ee0631db4db9168962edbc31f
+path: skills/public/academic-paper-review
+license: MIT

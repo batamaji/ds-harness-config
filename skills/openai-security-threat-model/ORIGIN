@@ -1,0 +1,3 @@
+source: https://github.com/trailofbits/skills-curated.git
+commit: 6d05be4889017b06fb15069f371afd220daffb62
+plugin: openai-security-threat-model

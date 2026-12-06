@@ -1,0 +1,15 @@
+.DS_Store
+*.swp
+*.swo
+*~
+.env
+.env.*
+.trash/
+
+# Build and runtime byproducts
+__pycache__/
+.ruff_cache/
+*.pyc
+node_modules/
+target/
+receipts/
